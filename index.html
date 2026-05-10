@@ -1,0 +1,825 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#fff5e6">
+<title>ターイングもよう 1952 — Turing Patterns</title>
+<style>
+  :root {
+    --bg: #fff5e6;
+    --ink: #2b1d12;
+    --sub: #6a503a;
+    --paper: #fffaf0;
+    --line: #e9d8b8;
+    --hi: #ff7a3d;
+    --hi-soft: #ffe2cc;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  [hidden] { display: none !important; }
+  html, body {
+    margin: 0; padding: 0;
+    background: var(--bg);
+    color: var(--ink);
+    font-family: -apple-system, BlinkMacSystemFont, "Hiragino Maru Gothic ProN", "ヒラギノ丸ゴ ProN W4", "Hiragino Sans", "ヒラギノ角ゴ", system-ui, sans-serif;
+    overscroll-behavior: none;
+    user-select: none;
+    -webkit-user-select: none;
+  }
+  body {
+    min-height: 100svh;
+    min-height: 100vh;
+    display: flex; flex-direction: column;
+    align-items: center;
+    padding: 12px 12px max(12px, env(safe-area-inset-bottom)) 12px;
+  }
+  header {
+    width: 100%; max-width: 720px;
+    display: flex; justify-content: space-between; align-items: baseline;
+    margin-bottom: 8px;
+  }
+  h1 {
+    margin: 0; font-size: 18px; font-weight: 800; letter-spacing: 0.02em;
+  }
+  h1 small { font-size: 12px; font-weight: 600; color: var(--sub); margin-left: 6px; }
+  #lang {
+    font-size: 12px; font-weight: 700;
+    background: var(--paper); border: 1.5px solid var(--ink);
+    padding: 4px 10px; border-radius: 999px;
+    cursor: pointer;
+  }
+  .stage {
+    width: 100%; max-width: 560px;
+    aspect-ratio: 1 / 1;
+    background: #000;
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    overflow: hidden;
+    position: relative;
+    box-shadow: 0 4px 0 0 var(--ink);
+    touch-action: none;
+  }
+  canvas#sim {
+    width: 100%; height: 100%; display: block;
+    image-rendering: pixelated;
+    image-rendering: crisp-edges;
+  }
+  .stage .badge {
+    position: absolute; top: 8px; left: 8px;
+    background: rgba(255,250,240,0.92);
+    padding: 4px 8px; border-radius: 8px;
+    font-size: 11px; font-weight: 700; color: var(--ink);
+    pointer-events: none;
+  }
+  .stage .hint {
+    position: absolute; bottom: 8px; left: 50%;
+    transform: translateX(-50%);
+    background: rgba(255,250,240,0.92);
+    padding: 6px 12px; border-radius: 999px;
+    font-size: 12px; font-weight: 700; color: var(--ink);
+    pointer-events: none;
+    transition: opacity 0.6s;
+  }
+  .stage .hint.gone { opacity: 0; }
+
+  .row {
+    width: 100%; max-width: 560px;
+    margin-top: 10px;
+    display: flex; gap: 6px;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    padding: 2px;
+  }
+  .row::-webkit-scrollbar { display: none; }
+
+  .preset {
+    flex: 0 0 auto;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    padding: 8px 10px 6px 10px;
+    font: inherit;
+    cursor: pointer;
+    box-shadow: 0 3px 0 0 var(--ink);
+    transition: transform 0.06s, box-shadow 0.06s, background 0.18s;
+    text-align: center;
+    min-width: 78px;
+  }
+  .preset:active {
+    transform: translateY(2px);
+    box-shadow: 0 1px 0 0 var(--ink);
+  }
+  .preset.on {
+    background: var(--hi-soft);
+    border-color: var(--hi);
+    color: #5a2200;
+  }
+  .preset .emoji { font-size: 24px; line-height: 1; display: block; }
+  .preset .label { font-size: 11px; font-weight: 700; margin-top: 4px; display: block; }
+
+  .actions {
+    width: 100%; max-width: 560px;
+    margin-top: 10px;
+    display: flex; gap: 8px; flex-wrap: wrap;
+    justify-content: center;
+  }
+  button.act {
+    flex: 1 1 auto;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 12px;
+    padding: 10px 14px;
+    font: inherit; font-weight: 700;
+    cursor: pointer;
+    box-shadow: 0 3px 0 0 var(--ink);
+    min-width: 90px;
+  }
+  button.act:active { transform: translateY(2px); box-shadow: 0 1px 0 0 var(--ink); }
+  button.act.fast { background: #fff1da; }
+
+  .speed {
+    width: 100%; max-width: 560px;
+    margin-top: 8px;
+    display: flex; align-items: center; gap: 10px;
+    font-size: 12px; font-weight: 700; color: var(--sub);
+  }
+  .speed input[type=range] {
+    flex: 1; -webkit-appearance: none; appearance: none;
+    height: 6px; background: var(--line); border-radius: 999px; outline: none;
+  }
+  .speed input[type=range]::-webkit-slider-thumb {
+    -webkit-appearance: none; appearance: none;
+    width: 22px; height: 22px;
+    background: var(--paper); border: 2px solid var(--ink); border-radius: 50%;
+    box-shadow: 0 2px 0 0 var(--ink);
+    cursor: pointer;
+  }
+  .speed input[type=range]::-moz-range-thumb {
+    width: 22px; height: 22px;
+    background: var(--paper); border: 2px solid var(--ink); border-radius: 50%;
+    cursor: pointer;
+  }
+
+  .lab {
+    width: 100%; max-width: 560px;
+    margin-top: 14px;
+    background: var(--paper);
+    border: 2px solid var(--ink);
+    border-radius: 14px;
+    padding: 12px 14px;
+    box-shadow: 0 3px 0 0 var(--ink);
+  }
+  .lab h2 { margin: 0 0 6px 0; font-size: 13px; }
+  .lab p { margin: 0; font-size: 12px; line-height: 1.6; color: var(--sub); }
+  .lab .formula {
+    margin-top: 8px;
+    background: var(--bg); border-radius: 8px; padding: 8px;
+    font-size: 11px; font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--ink);
+  }
+
+  footer {
+    margin-top: 14px; font-size: 11px; color: var(--sub);
+    text-align: center;
+  }
+  footer a { color: var(--sub); }
+
+  /* WebGL fail screen */
+  .nogl {
+    background: var(--paper); padding: 18px; text-align: center;
+    color: var(--ink); font-weight: 700; font-size: 13px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    height: 100%;
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1><span data-jp>ターイングもよう</span><span data-en hidden>Turing Patterns</span> <small>1952</small></h1>
+  <button id="lang" type="button" aria-label="language">EN</button>
+</header>
+
+<div class="stage" id="stage">
+  <canvas id="sim"></canvas>
+  <div class="badge" id="badge">しまうま</div>
+  <div class="hint" id="hint"><span data-jp>ゆびで えがいて みよう</span><span data-en hidden>Touch to paint</span></div>
+</div>
+
+<div class="row" id="presets">
+  <!-- preset buttons injected -->
+</div>
+
+<div class="actions">
+  <button class="act" id="seed" type="button"><span data-jp>たね を まく</span><span data-en hidden>Sprinkle</span></button>
+  <button class="act" id="reset" type="button"><span data-jp>はじめから</span><span data-en hidden>Reset</span></button>
+  <button class="act fast" id="fast" type="button"><span data-jp>はやおくり</span><span data-en hidden>Fast-forward</span></button>
+</div>
+
+<div class="speed">
+  <span data-jp>はやさ</span><span data-en hidden>Speed</span>
+  <input type="range" id="speed" min="1" max="40" value="20">
+</div>
+
+<div class="lab">
+  <h2 data-jp>これ なに?</h2>
+  <h2 data-en hidden>What is this?</h2>
+  <p data-jp>1952ねん、アラン・ターイングは「ふたつのくすり が しみて まざる だけ で、しまうま や ヒョウ の もよう が できる」と かんがえました。この えほん は その しき を じっさいに うごかします。レシピ を かえる だけ で、おなじ ルール から ぜんぜん ちがう もよう が うまれます。</p>
+  <p data-en hidden>In 1952, Alan Turing showed that two chemicals diffusing and reacting could draw zebra stripes and leopard spots all by themselves. This page runs his equation live. Same rule — change the recipe, get an entirely different pattern.</p>
+  <div class="formula">∂u/∂t = D<sub>u</sub>∇²u − uv² + F(1−u)<br>∂v/∂t = D<sub>v</sub>∇²v + uv² − (F+k)v</div>
+</div>
+
+<footer>
+  <span data-jp>5〜10さい むけ</span><span data-en hidden>Ages 5–10</span> · Gray–Scott · <a href="https://github.com/pndshch/turing-1952">source</a>
+</footer>
+
+<script>
+(() => {
+'use strict';
+
+// ============================================================
+// Presets — F, k, color, label, emoji
+// ============================================================
+const PRESETS = [
+  { id: 'zebra',       jp: 'しまうま', en: 'Zebra',       emoji: '🦓', F: 0.026, k: 0.051, bg: [0.96, 0.94, 0.90], fg: [0.06, 0.05, 0.05], rim: null,                      seed: 'random' },
+  { id: 'leopard',     jp: 'ヒョウ',   en: 'Leopard',     emoji: '🐆', F: 0.030, k: 0.062, bg: [0.97, 0.83, 0.55], fg: [0.18, 0.10, 0.06], rim: [0.55, 0.32, 0.10],         seed: 'random' },
+  { id: 'coral',       jp: 'さんご',   en: 'Coral',       emoji: '🪸', F: 0.062, k: 0.061, bg: [1.00, 0.94, 0.92], fg: [0.95, 0.30, 0.45], rim: [0.95, 0.55, 0.62],         seed: 'cluster' },
+  { id: 'fingerprint', jp: 'ゆびもん', en: 'Fingerprint', emoji: '👆', F: 0.0387, k: 0.0577, bg: [1.00, 0.95, 0.86], fg: [0.50, 0.28, 0.10], rim: null,                  seed: 'random' },
+  { id: 'maze',        jp: 'めいろ',   en: 'Maze',        emoji: '🌿', F: 0.029, k: 0.057, bg: [0.92, 0.97, 0.90], fg: [0.08, 0.34, 0.20], rim: null,                      seed: 'random' },
+  { id: 'spots',       jp: 'みずたま', en: 'Dots',        emoji: '🫧', F: 0.022, k: 0.061, bg: [0.85, 0.93, 1.00], fg: [0.10, 0.30, 0.65], rim: [0.55, 0.78, 0.95],         seed: 'random' },
+  { id: 'mitosis',     jp: 'いきもの', en: 'Mitosis',     emoji: '🦠', F: 0.0367,k: 0.0649,bg: [0.99, 0.97, 0.93], fg: [0.45, 0.10, 0.50], rim: [0.85, 0.50, 0.78],         seed: 'center' },
+  { id: 'soliton',     jp: 'うず',     en: 'Soliton',     emoji: '🌀', F: 0.014, k: 0.054, bg: [1.00, 0.92, 0.78], fg: [0.85, 0.20, 0.10], rim: null,                      seed: 'cluster' },
+];
+
+// ============================================================
+// Setup canvas + WebGL2
+// ============================================================
+const canvas = document.getElementById('sim');
+const stage = document.getElementById('stage');
+const badge = document.getElementById('badge');
+const hint = document.getElementById('hint');
+
+let SIM_W = 256;
+let SIM_H = 256;
+function pickSimSize() {
+  const r = stage.getBoundingClientRect();
+  const dpr = Math.min(window.devicePixelRatio || 1, 2);
+  // canvas display size is r.width × r.height; sim size kept as a square at 256
+  // for sharper render on large screens, bump to 320
+  const target = Math.min(384, Math.max(224, Math.floor(r.width * dpr * 0.55)));
+  SIM_W = SIM_H = target;
+  canvas.width = SIM_W;
+  canvas.height = SIM_H;
+}
+
+let gl = canvas.getContext('webgl2', { antialias: false, premultipliedAlpha: false, preserveDrawingBuffer: false, alpha: false });
+let useFloat = false;
+
+if (!gl) {
+  showFail("WebGL2 が つかえません");
+  return;
+}
+
+const ext = gl.getExtension('EXT_color_buffer_float') || gl.getExtension('EXT_color_buffer_half_float');
+useFloat = !!ext;
+
+function showFail(msg) {
+  stage.innerHTML = '<div class="nogl">' + msg + '<br><small style="font-weight:500;color:#888">Try Chrome / Safari latest.</small></div>';
+}
+
+// ----- shaders -----
+const VS = `#version 300 es
+in vec2 a_pos;
+out vec2 v_uv;
+void main() {
+  v_uv = (a_pos + 1.0) * 0.5;
+  gl_Position = vec4(a_pos, 0.0, 1.0);
+}`;
+
+const SIM_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_state;
+uniform vec2 u_size;
+uniform float u_F;
+uniform float u_k;
+uniform float u_dt;
+uniform vec2 u_paint;
+uniform float u_paintR;
+uniform float u_paintMode; // 0 none, 1 add v, 2 erase
+uniform float u_Du;
+uniform float u_Dv;
+in vec2 v_uv;
+out vec4 outColor;
+
+void main() {
+  vec2 px = 1.0 / u_size;
+  vec2 p = v_uv;
+  vec2 c = texture(u_state, p).rg;
+
+  vec2 lap = vec2(0.0);
+  // 9-stencil with periodic wrap (fract)
+  lap += texture(u_state, fract(p + vec2( px.x,  0.0))).rg * 0.20;
+  lap += texture(u_state, fract(p + vec2(-px.x,  0.0))).rg * 0.20;
+  lap += texture(u_state, fract(p + vec2( 0.0,   px.y))).rg * 0.20;
+  lap += texture(u_state, fract(p + vec2( 0.0,  -px.y))).rg * 0.20;
+  lap += texture(u_state, fract(p + vec2( px.x,  px.y))).rg * 0.05;
+  lap += texture(u_state, fract(p + vec2(-px.x,  px.y))).rg * 0.05;
+  lap += texture(u_state, fract(p + vec2( px.x, -px.y))).rg * 0.05;
+  lap += texture(u_state, fract(p + vec2(-px.x, -px.y))).rg * 0.05;
+  lap -= c;
+
+  float u = c.r;
+  float v = c.g;
+  float reaction = u * v * v;
+
+  float du = u_Du * lap.r - reaction + u_F * (1.0 - u);
+  float dv = u_Dv * lap.g + reaction - (u_F + u_k) * v;
+
+  float nu = u + u_dt * du;
+  float nv = v + u_dt * dv;
+
+  // paint
+  if (u_paintMode > 0.5) {
+    vec2 dpx = (p - u_paint) * u_size;
+    float d = length(dpx);
+    float w = 1.0 - smoothstep(u_paintR * 0.5, u_paintR, d);
+    if (u_paintMode < 1.5) {
+      // add v (seed)
+      nv = mix(nv, 0.95, w);
+      nu = mix(nu, 0.30, w);
+    } else {
+      // erase
+      nu = mix(nu, 1.0, w);
+      nv = mix(nv, 0.0, w);
+    }
+  }
+
+  outColor = vec4(clamp(nu, 0.0, 1.0), clamp(nv, 0.0, 1.0), 0.0, 1.0);
+}`;
+
+const DISP_FS = `#version 300 es
+precision highp float;
+uniform sampler2D u_state;
+uniform vec2 u_size;
+uniform vec3 u_bg;
+uniform vec3 u_fg;
+uniform vec3 u_rim;
+uniform float u_useRim;
+uniform float u_aspect;
+in vec2 v_uv;
+out vec4 outColor;
+
+void main() {
+  vec2 p = v_uv;
+  // sample with aspect-correct centered sampling (canvas square so simply v_uv)
+  vec2 c = texture(u_state, p).rg;
+  float v = c.g;
+
+  // gradient magnitude for rim
+  vec2 px = 1.0 / u_size;
+  float vL = texture(u_state, p + vec2(-px.x, 0.0)).g;
+  float vR = texture(u_state, p + vec2( px.x, 0.0)).g;
+  float vU = texture(u_state, p + vec2(0.0,  px.y)).g;
+  float vD = texture(u_state, p + vec2(0.0, -px.y)).g;
+  float grad = length(vec2(vR - vL, vU - vD));
+
+  float t = smoothstep(0.10, 0.45, v);
+  vec3 col = mix(u_bg, u_fg, t);
+
+  if (u_useRim > 0.5) {
+    float rimT = smoothstep(0.04, 0.20, grad);
+    col = mix(col, u_rim, rimT * (1.0 - t * 0.7));
+  }
+
+  // gentle vignette so edges feel framed
+  float edge = smoothstep(0.46, 0.55, length(p - 0.5));
+  col *= (1.0 - 0.04 * edge);
+
+  outColor = vec4(col, 1.0);
+}`;
+
+function compile(src, type) {
+  const s = gl.createShader(type);
+  gl.shaderSource(s, src);
+  gl.compileShader(s);
+  if (!gl.getShaderParameter(s, gl.COMPILE_STATUS)) {
+    console.error(gl.getShaderInfoLog(s));
+    throw new Error('shader compile failed');
+  }
+  return s;
+}
+function makeProgram(vs, fs) {
+  const p = gl.createProgram();
+  gl.attachShader(p, compile(vs, gl.VERTEX_SHADER));
+  gl.attachShader(p, compile(fs, gl.FRAGMENT_SHADER));
+  gl.bindAttribLocation(p, 0, 'a_pos');
+  gl.linkProgram(p);
+  if (!gl.getProgramParameter(p, gl.LINK_STATUS)) {
+    console.error(gl.getProgramInfoLog(p));
+    throw new Error('link failed');
+  }
+  return p;
+}
+
+let simProg, dispProg;
+try {
+  simProg = makeProgram(VS, SIM_FS);
+  dispProg = makeProgram(VS, DISP_FS);
+} catch (e) {
+  showFail("WebGL シェーダー が こわれました");
+  return;
+}
+
+// quad
+const quad = gl.createBuffer();
+gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([
+  -1, -1,  1, -1,  -1, 1,
+  -1,  1,  1, -1,   1, 1,
+]), gl.STATIC_DRAW);
+
+const vao = gl.createVertexArray();
+gl.bindVertexArray(vao);
+gl.bindBuffer(gl.ARRAY_BUFFER, quad);
+gl.enableVertexAttribArray(0);
+gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 0, 0);
+gl.bindVertexArray(null);
+
+// state textures (ping-pong)
+function makeTex(w, h) {
+  const tex = gl.createTexture();
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  const internal = useFloat ? (gl.getExtension('EXT_color_buffer_float') ? gl.RG16F : gl.RG16F) : gl.RG8;
+  const fmt = gl.RG;
+  const type = useFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+  gl.texImage2D(gl.TEXTURE_2D, 0, internal, w, h, 0, fmt, type, null);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.REPEAT);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.NEAREST);
+  gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.NEAREST);
+  return tex;
+}
+function makeFB(tex) {
+  const fb = gl.createFramebuffer();
+  gl.bindFramebuffer(gl.FRAMEBUFFER, fb);
+  gl.framebufferTexture2D(gl.FRAMEBUFFER, gl.COLOR_ATTACHMENT0, gl.TEXTURE_2D, tex, 0);
+  if (gl.checkFramebufferStatus(gl.FRAMEBUFFER) !== gl.FRAMEBUFFER_COMPLETE) {
+    console.warn('FB incomplete');
+  }
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+  return fb;
+}
+
+let texA, texB, fbA, fbB;
+function allocBuffers() {
+  if (texA) gl.deleteTexture(texA);
+  if (texB) gl.deleteTexture(texB);
+  if (fbA) gl.deleteFramebuffer(fbA);
+  if (fbB) gl.deleteFramebuffer(fbB);
+  texA = makeTex(SIM_W, SIM_H);
+  texB = makeTex(SIM_W, SIM_H);
+  fbA = makeFB(texA);
+  fbB = makeFB(texB);
+}
+
+// ============================================================
+// State seeding via CPU upload
+// ============================================================
+function seedState(mode) {
+  const w = SIM_W, h = SIM_H;
+  let arr;
+  if (useFloat) {
+    arr = new Uint16Array(w * h * 2);
+  } else {
+    arr = new Uint8Array(w * h * 2);
+  }
+
+  function setUV(x, y, u, v) {
+    const i = (y * w + x) * 2;
+    if (useFloat) {
+      arr[i]   = floatToHalf(u);
+      arr[i+1] = floatToHalf(v);
+    } else {
+      arr[i]   = Math.max(0, Math.min(255, Math.round(u * 255)));
+      arr[i+1] = Math.max(0, Math.min(255, Math.round(v * 255)));
+    }
+  }
+
+  for (let y = 0; y < h; y++) {
+    for (let x = 0; x < w; x++) {
+      setUV(x, y, 1.0, 0.0);
+    }
+  }
+
+  if (mode === 'random') {
+    const N = 80;
+    for (let i = 0; i < N; i++) {
+      const x = Math.floor(Math.random() * w);
+      const y = Math.floor(Math.random() * h);
+      const r = 4 + Math.floor(Math.random() * 5);
+      stamp(setUV, x, y, r, w, h);
+    }
+  } else if (mode === 'center') {
+    stamp(setUV, w/2, h/2, 12, w, h);
+  } else if (mode === 'cluster') {
+    for (let i = 0; i < 8; i++) {
+      const x = Math.floor(w/2 + (Math.random()-0.5) * w * 0.6);
+      const y = Math.floor(h/2 + (Math.random()-0.5) * h * 0.6);
+      stamp(setUV, x, y, 7, w, h);
+    }
+  } else if (mode === 'lines') {
+    for (let i = 0; i < 8; i++) {
+      const cy = Math.floor(Math.random() * h);
+      for (let x = 0; x < w; x++) {
+        if (Math.random() < 0.2) setUV(x, cy, 0.5, 0.9);
+      }
+    }
+    // also some random spots so it doesn't stripe perfectly
+    for (let i = 0; i < 60; i++) {
+      const x = Math.floor(Math.random() * w);
+      const y = Math.floor(Math.random() * h);
+      stamp(setUV, x, y, 2, w, h);
+    }
+  } else if (mode === 'blank') {
+    // already cleared
+  }
+
+  uploadState(arr);
+}
+
+function stamp(setUV, cx, cy, r, w, h) {
+  for (let dy = -r; dy <= r; dy++) {
+    for (let dx = -r; dx <= r; dx++) {
+      if (dx*dx + dy*dy > r*r) continue;
+      const x = ((cx + dx) % w + w) % w;
+      const y = ((cy + dy) % h + h) % h;
+      setUV(x, y, 0.5, 0.95);
+    }
+  }
+}
+
+function uploadState(arr) {
+  // upload into both textures so first sim step has a baseline
+  const internal = useFloat ? gl.RG16F : gl.RG8;
+  const fmt = gl.RG;
+  const type = useFloat ? gl.HALF_FLOAT : gl.UNSIGNED_BYTE;
+  gl.bindTexture(gl.TEXTURE_2D, texA);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internal, SIM_W, SIM_H, 0, fmt, type, arr);
+  gl.bindTexture(gl.TEXTURE_2D, texB);
+  gl.texImage2D(gl.TEXTURE_2D, 0, internal, SIM_W, SIM_H, 0, fmt, type, arr);
+}
+
+// IEEE 754 half float
+function floatToHalf(val) {
+  const f = new Float32Array(1);
+  const i = new Uint32Array(f.buffer);
+  f[0] = val;
+  const x = i[0];
+  const sign = (x >> 31) & 0x1;
+  let exp = (x >> 23) & 0xff;
+  let mant = x & 0x7fffff;
+  if (exp === 0) return sign << 15;
+  if (exp === 0xff) return (sign << 15) | 0x7c00 | (mant ? 1 : 0);
+  exp = exp - 127 + 15;
+  if (exp >= 31) return (sign << 15) | 0x7c00;
+  if (exp <= 0) {
+    if (exp < -10) return sign << 15;
+    mant = (mant | 0x800000) >> (1 - exp);
+    return (sign << 15) | (mant >> 13);
+  }
+  return (sign << 15) | (exp << 10) | (mant >> 13);
+}
+
+// ============================================================
+// Sim & render
+// ============================================================
+let current = 'A'; // texA holds latest
+let preset = PRESETS[0];
+
+// uniform locations
+const SU = {
+  state: gl.getUniformLocation(simProg, 'u_state'),
+  size: gl.getUniformLocation(simProg, 'u_size'),
+  F: gl.getUniformLocation(simProg, 'u_F'),
+  k: gl.getUniformLocation(simProg, 'u_k'),
+  dt: gl.getUniformLocation(simProg, 'u_dt'),
+  paint: gl.getUniformLocation(simProg, 'u_paint'),
+  paintR: gl.getUniformLocation(simProg, 'u_paintR'),
+  paintMode: gl.getUniformLocation(simProg, 'u_paintMode'),
+  Du: gl.getUniformLocation(simProg, 'u_Du'),
+  Dv: gl.getUniformLocation(simProg, 'u_Dv'),
+};
+const DU = {
+  state: gl.getUniformLocation(dispProg, 'u_state'),
+  size: gl.getUniformLocation(dispProg, 'u_size'),
+  bg: gl.getUniformLocation(dispProg, 'u_bg'),
+  fg: gl.getUniformLocation(dispProg, 'u_fg'),
+  rim: gl.getUniformLocation(dispProg, 'u_rim'),
+  useRim: gl.getUniformLocation(dispProg, 'u_useRim'),
+  aspect: gl.getUniformLocation(dispProg, 'u_aspect'),
+};
+
+let pendingPaint = null; // {x,y,mode}
+
+function simStep() {
+  gl.useProgram(simProg);
+  gl.bindVertexArray(vao);
+
+  const fromTex = current === 'A' ? texA : texB;
+  const toFB    = current === 'A' ? fbB  : fbA;
+
+  gl.bindFramebuffer(gl.FRAMEBUFFER, toFB);
+  gl.viewport(0, 0, SIM_W, SIM_H);
+
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, fromTex);
+  gl.uniform1i(SU.state, 0);
+  gl.uniform2f(SU.size, SIM_W, SIM_H);
+  gl.uniform1f(SU.F, preset.F);
+  gl.uniform1f(SU.k, preset.k);
+  gl.uniform1f(SU.dt, 1.0);
+  gl.uniform1f(SU.Du, 0.16);
+  gl.uniform1f(SU.Dv, 0.08);
+
+  if (pendingPaint) {
+    gl.uniform2f(SU.paint, pendingPaint.x, pendingPaint.y);
+    gl.uniform1f(SU.paintR, pendingPaint.r);
+    gl.uniform1f(SU.paintMode, pendingPaint.mode);
+  } else {
+    gl.uniform1f(SU.paintMode, 0.0);
+  }
+
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.bindVertexArray(null);
+  gl.bindFramebuffer(gl.FRAMEBUFFER, null);
+
+  current = current === 'A' ? 'B' : 'A';
+}
+
+function render() {
+  gl.useProgram(dispProg);
+  gl.bindVertexArray(vao);
+  gl.viewport(0, 0, SIM_W, SIM_H);
+
+  const tex = current === 'A' ? texA : texB;
+  gl.activeTexture(gl.TEXTURE0);
+  gl.bindTexture(gl.TEXTURE_2D, tex);
+  gl.uniform1i(DU.state, 0);
+  gl.uniform2f(DU.size, SIM_W, SIM_H);
+  gl.uniform3fv(DU.bg, preset.bg);
+  gl.uniform3fv(DU.fg, preset.fg);
+  if (preset.rim) {
+    gl.uniform3fv(DU.rim, preset.rim);
+    gl.uniform1f(DU.useRim, 1.0);
+  } else {
+    gl.uniform3f(DU.rim, 0, 0, 0);
+    gl.uniform1f(DU.useRim, 0.0);
+  }
+  gl.uniform1f(DU.aspect, 1.0);
+
+  gl.drawArrays(gl.TRIANGLES, 0, 6);
+  gl.bindVertexArray(null);
+}
+
+// ============================================================
+// Main loop — setInterval (RAF gets throttled in some previews)
+// ============================================================
+let stepsPerTick = 10;
+let speedMult = 2.0;
+let fastFwd = false;
+
+function tick() {
+  const steps = Math.max(1, Math.floor(stepsPerTick * speedMult * (fastFwd ? 6 : 1)));
+  for (let i = 0; i < steps; i++) {
+    simStep();
+    // only paint on first step of the tick to avoid super hard stamps
+    if (i === 0) pendingPaint = null;
+  }
+  render();
+}
+
+let timer = setInterval(tick, 1000 / 60);
+
+// ============================================================
+// Pointer / paint handling
+// ============================================================
+let painting = false;
+let paintMode = 1; // 1 add, 2 erase
+
+function pointToUV(ev) {
+  const r = canvas.getBoundingClientRect();
+  const cx = (ev.touches ? ev.touches[0].clientX : ev.clientX) - r.left;
+  const cy = (ev.touches ? ev.touches[0].clientY : ev.clientY) - r.top;
+  const x = Math.max(0, Math.min(1, cx / r.width));
+  const y = Math.max(0, Math.min(1, 1 - cy / r.height)); // flip y for GL
+  return [x, y];
+}
+
+function startPaint(ev) {
+  ev.preventDefault();
+  painting = true;
+  hint.classList.add('gone');
+  doPaint(ev);
+}
+function movePaint(ev) {
+  if (!painting) return;
+  ev.preventDefault();
+  doPaint(ev);
+}
+function endPaint(ev) {
+  painting = false;
+}
+function doPaint(ev) {
+  const [x, y] = pointToUV(ev);
+  pendingPaint = { x, y, mode: paintMode, r: SIM_W * 0.04 };
+}
+
+canvas.addEventListener('pointerdown', startPaint);
+canvas.addEventListener('pointermove', movePaint);
+canvas.addEventListener('pointerup', endPaint);
+canvas.addEventListener('pointerleave', endPaint);
+canvas.addEventListener('touchstart', startPaint, { passive: false });
+canvas.addEventListener('touchmove', movePaint, { passive: false });
+canvas.addEventListener('touchend', endPaint);
+
+// ============================================================
+// UI: presets
+// ============================================================
+const presetsEl = document.getElementById('presets');
+function buildPresets() {
+  presetsEl.innerHTML = '';
+  PRESETS.forEach((p, i) => {
+    const b = document.createElement('button');
+    b.className = 'preset' + (i === 0 ? ' on' : '');
+    b.dataset.id = p.id;
+    b.innerHTML = `<span class="emoji">${p.emoji}</span><span class="label" data-jp>${p.jp}</span><span class="label" data-en hidden>${p.en}</span>`;
+    b.addEventListener('click', () => selectPreset(p.id));
+    presetsEl.appendChild(b);
+  });
+}
+function selectPreset(id) {
+  preset = PRESETS.find(p => p.id === id) || PRESETS[0];
+  document.querySelectorAll('.preset').forEach(b => b.classList.toggle('on', b.dataset.id === id));
+  badge.textContent = lang === 'jp' ? preset.jp : preset.en;
+  seedState(preset.seed);
+}
+buildPresets();
+
+document.getElementById('reset').addEventListener('click', () => seedState(preset.seed));
+document.getElementById('seed').addEventListener('click', () => {
+  // sprinkle 8 random spots
+  const w = SIM_W, h = SIM_H;
+  for (let i = 0; i < 8; i++) {
+    const px = Math.random();
+    const py = Math.random();
+    pendingPaint = { x: px, y: py, mode: 1, r: SIM_W * 0.05 };
+    simStep();
+  }
+});
+
+const fastBtn = document.getElementById('fast');
+fastBtn.addEventListener('pointerdown', () => { fastFwd = true; fastBtn.style.background = '#ffd9b3'; });
+fastBtn.addEventListener('pointerup', () => { fastFwd = false; fastBtn.style.background = ''; });
+fastBtn.addEventListener('pointerleave', () => { fastFwd = false; fastBtn.style.background = ''; });
+
+document.getElementById('speed').addEventListener('input', e => {
+  speedMult = +e.target.value / 10;
+});
+
+// language toggle
+let lang = 'jp';
+const langBtn = document.getElementById('lang');
+function applyLang() {
+  document.documentElement.lang = lang === 'jp' ? 'ja' : 'en';
+  document.querySelectorAll('[data-jp]').forEach(el => el.hidden = lang !== 'jp');
+  document.querySelectorAll('[data-en]').forEach(el => el.hidden = lang !== 'en');
+  langBtn.textContent = lang === 'jp' ? 'EN' : 'JP';
+  badge.textContent = lang === 'jp' ? preset.jp : preset.en;
+}
+langBtn.addEventListener('click', () => { lang = (lang === 'jp' ? 'en' : 'jp'); applyLang(); });
+applyLang();
+
+// ============================================================
+// Init
+// ============================================================
+function setup() {
+  pickSimSize();
+  allocBuffers();
+  seedState(preset.seed);
+}
+setup();
+
+// hide hint after a few seconds
+setTimeout(() => hint.classList.add('gone'), 4500);
+
+// resize
+let resizeT;
+window.addEventListener('resize', () => {
+  clearTimeout(resizeT);
+  resizeT = setTimeout(() => { setup(); }, 220);
+});
+
+})();
+</script>
+</body>
+</html>
